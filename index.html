@@ -1052,7 +1052,7 @@
 
 	document.getElementById('rsvpForm').addEventListener('focusin', () => track('rsvp-iniziato', 'RSVP iniziato'), { once: true });
 
-    const RSVP_EMAIL = '2b56e29b8063b50c68f0143ef471af5c';
+    const WEB3FORMS_ACCESS_KEY = 'fcd46c79-01e8-45a4-b01a-26aa5c5cea18';
 
     document.getElementById('rsvpForm').addEventListener('submit', async e => {
       e.preventDefault();
@@ -1103,13 +1103,15 @@
       status.textContent = '';
 
       try {
-        const res = await fetch('https://formsubmit.co/ajax/' + RSVP_EMAIL, {
+        const res = await fetch('https://api.web3forms.com/submit', {
           method: 'POST',
-          headers: { 'Accept': 'application/json' },
           body: mail
         });
-        
-        if (!res.ok) throw new Error('invio fallito');
+
+        const result = await res.json();
+        if (!res.ok || !result.success) {
+          throw new Error(result.message || 'Invio fallito');
+        }
         
 		track(yes ? 'rsvp-invitato-presente' : 'rsvp-invitato-assente', yes ? 'RSVP inviato: Ci sarà' : 'RSVP inviato: Non ci sarà');
 		
