@@ -1097,7 +1097,6 @@
       mail.set('Messaggio', (raw.get('notes') || '').trim() || 'Nessun messaggio');
 
       mail.set('subject', '\ud83d\udc8d RSVP: ' + nome + ' \u2013 ' + (yes ? 'Ci sar\u00e0 (' + n + (n === 1 ? ' persona)' : ' persone)') : 'Non potr\u00e0 esserci'));
-      mail.set('template', 'box');
 
       btn.disabled = true;
       btn.textContent = 'Invio in corso...';
