@@ -1102,20 +1102,36 @@
       btn.textContent = 'Invio in corso...';
       status.textContent = '';
 
+      const SLOW_AFTER_MS = 3000;
+
       try {
-        const res = await fetch('https://formsubmit.co/ajax/' + RSVP_EMAIL, {
+        const sending = fetch('https://formsubmit.co/ajax/' + RSVP_EMAIL, {
           method: 'POST',
           headers: { 'Accept': 'application/json' },
-          body: mail
+          body: mail,
+          keepalive: true
+        }).then(res => {
+          if (!res.ok) throw new Error('invio fallito');
         });
-        
-        if (!res.ok) throw new Error('invio fallito');
-        
+
+        const done = sending.then(() => 'ok');
+        done.catch(() => {});
+        const slow = new Promise(resolve => setTimeout(() => resolve('lento'), SLOW_AFTER_MS));
+
+        const first = await Promise.race([done, slow]);
+        if (first === 'lento') {
+          btn.textContent = 'Invia risposta';
+          check.classList.remove('hidden');
+        }
+
+        await sending;
+
 		track(yes ? 'rsvp-invitato-presente' : 'rsvp-invitato-assente', yes ? 'RSVP inviato: Ci sarà' : 'RSVP inviato: Non ci sarà');
 		
         btn.textContent = 'Invia risposta';
         check.classList.remove('hidden');
        } catch (err) {
+        check.classList.add('hidden');
         btn.disabled = false;
         btn.textContent = 'Invia risposta';
 		track('rsvp-errore-invio', 'RSVP errore invio');
