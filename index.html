@@ -860,15 +860,16 @@
       <h2>Conferma la tua presenza</h2>
       <p class="intro">Per aiutarci a organizzare al meglio la giornata, vi chiediamo di compilare il modulo qui sotto. Bastano pochi istanti.</p>
       
-      <form class="form" id="rsvpForm">
+      <form class="form" id="rsvpForm">        
+        <input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute; left:-9999px; width:1px; height:1px; opacity:0;">
         <div class="grid">
           <div class="field">
             <label for="name">Nome e cognome *</label>
-            <input id="name" name="name" required placeholder="Il tuo nome">
+            <input id="name" name="name" required maxlength="50" placeholder="Il tuo nome">
           </div>
           <div class="field">
             <label for="phone">Numero di telefono *</label>
-            <input id="phone" name="phone" type="tel" required placeholder="Es. 333 1234567">
+            <input id="phone" name="phone" type="tel" required maxlength="20" placeholder="Es. 333 1234567">
           </div>
         </div>
 
@@ -911,7 +912,7 @@
 
         <div class="field">
           <label for="notes">Altre comunicazioni (facoltativo)</label>
-          <textarea id="notes" name="notes" placeholder="Un messaggio per gli sposi..."></textarea>
+          <textarea id="notes" name="notes" maxlength="1000" placeholder="Un messaggio per gli sposi..."></textarea>
         </div>
 
         <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap">
@@ -996,7 +997,7 @@
         box.className = 'guestbox';
         box.innerHTML = `
           <span class="gtitle">Partecipante ${i}</span>
-          <input type="text" name="guest_name_${i}" placeholder="Nome e cognome *" required>
+          <input type="text" name="guest_name_${i}" maxlength="50" placeholder="Nome e cognome *" required>
           <select name="guest_menu_${i}" required data-guest="${i}">
             <option value="">Seleziona il menù *</option>
             <option value="Menù adulto">Menù adulto</option>
@@ -1010,7 +1011,7 @@
               <label><input type="radio" name="guest_seggiolone_${i}" value="No"> No</label>
             </div>
           </div>
-          <textarea name="guest_allergy_${i}" placeholder="Allergie, intolleranze o esigenze alimentari (facoltativo)"></textarea>
+          <textarea name="guest_allergy_${i}" maxlength="500" placeholder="Allergie, intolleranze o esigenze alimentari (facoltativo)"></textarea>
         `;
         guestDetails.appendChild(box);
 		if (i === 1) box.querySelector('input[name="guest_name_1"]').value = firstGuestName();
@@ -1052,13 +1053,27 @@
 
 	document.getElementById('rsvpForm').addEventListener('focusin', () => track('rsvp-iniziato', 'RSVP iniziato'), { once: true });
 
-    const RSVP_EMAIL = 'salvo.cannata95@gmail.com';
+    const RSVP_EMAIL = '2b56e29b8063b50c68f0143ef471af5c';  // alias casuale di FormSubmit (al posto dell'indirizzo email)
 
+    const PAGE_LOADED_AT = Date.now();   
+    const MIN_FILL_TIME = 4000;          
+    const COOLDOWN_MS = 60000;
+              
     document.getElementById('rsvpForm').addEventListener('submit', async e => {
       e.preventDefault();
       const btn = document.getElementById('submitBtn');
       const check = document.getElementById('checkmark');
       const status = document.getElementById('status');
+      const fakeSuccess = () => { btn.disabled = true; check.classList.remove('hidden'); };
+      if ((e.target.elements['_honey'].value || '').trim() !== '') { fakeSuccess(); return; }
+      if (Date.now() - PAGE_LOADED_AT < MIN_FILL_TIME) { fakeSuccess(); return; }
+      try {
+        const last = parseInt(localStorage.getItem('rsvpLastSent') || '0', 10);
+        if (Date.now() - last < COOLDOWN_MS) {
+          status.textContent = "Hai appena inviato una risposta: attendi un minuto prima di inviarne un'altra.";
+          return;
+        }
+      } catch (err) {}
       
       const raw = new FormData(e.target);
       const yes = raw.get('attendance').startsWith('Si');
@@ -1097,7 +1112,6 @@
       mail.set('_subject', '\ud83d\udc8d RSVP: ' + nome + ' \u2013 ' + (yes ? 'Ci sar\u00e0 (' + n + (n === 1 ? ' persona)' : ' persone)') : 'Non potr\u00e0 esserci'));
       mail.set('_template', 'box');
       mail.set('_captcha', 'false');
-      mail.set('_cc', 'alessiasalvato96@gmail.com');
 
       btn.disabled = true;
       btn.textContent = 'Invio in corso...';
@@ -1111,6 +1125,7 @@
         });
         
         if (!res.ok) throw new Error('invio fallito');
+        try { localStorage.setItem('rsvpLastSent', String(Date.now())); } catch (err) {}
         
 		track(yes ? 'rsvp-invitato-presente' : 'rsvp-invitato-assente', yes ? 'RSVP inviato: Ci sarà' : 'RSVP inviato: Non ci sarà');
 		
