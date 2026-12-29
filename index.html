@@ -861,7 +861,6 @@
       <p class="intro">Per aiutarci a organizzare al meglio la giornata, vi chiediamo di compilare il modulo qui sotto. Bastano pochi istanti.</p>
       
       <form class="form" id="rsvpForm">        
-        <input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute; left:-9999px; width:1px; height:1px; opacity:0;">
         <div class="grid">
           <div class="field">
             <label for="name">Nome e cognome *</label>
@@ -1055,14 +1054,11 @@
 
     const RSVP_EMAIL = '2b56e29b8063b50c68f0143ef471af5c';
 
-    const PAGE_LOADED_AT = Date.now();   
-    const MIN_FILL_TIME = 4000;          
-    const COOLDOWN_MS = 60000;
               
     // Invio con timeout e nuovi tentativi automatici: se FormSubmit è lento o non risponde, riprova da solo
-    const SEND_TIMEOUT_MS = 10000;  // attesa massima per ogni tentativo
-    const SEND_TRIES = 3;           // numero di tentativi totali
-    const SEND_PAUSE_MS = 1500;     // pausa tra un tentativo e il successivo
+    const SEND_TIMEOUT_MS = 30000;  
+    const SEND_TRIES = 1;
+    const SEND_PAUSE_MS = 1500;
 
     async function sendWithRetry(url, body) {
       let lastErr;
@@ -1082,10 +1078,12 @@
           if (res.ok && !(data && String(data.success) === 'false')) return;
           console.error('FormSubmit ha risposto (tentativo ' + i + '):', res.status, data);
           lastErr = new Error('risposta ' + res.status);
+          lastErr.detail = 'risposta ' + res.status + (data && data.message ? ': ' + data.message : (data ? ': ' + JSON.stringify(data) : ''));
         } catch (err) {
           clearTimeout(timer);
           console.error('Errore invio RSVP (tentativo ' + i + '):', err);
           lastErr = err;
+          lastErr.detail = (err && err.name ? err.name : 'Errore') + ': ' + (err && err.message ? err.message : '');
         }
         if (i < SEND_TRIES) await new Promise(r => setTimeout(r, SEND_PAUSE_MS));
       }
@@ -1097,16 +1095,6 @@
       const btn = document.getElementById('submitBtn');
       const check = document.getElementById('checkmark');
       const status = document.getElementById('status');
-      const fakeSuccess = () => { btn.disabled = true; check.classList.remove('hidden'); };
-      if ((e.target.elements['_honey'].value || '').trim() !== '') { fakeSuccess(); return; }
-      if (Date.now() - PAGE_LOADED_AT < MIN_FILL_TIME) { fakeSuccess(); return; }
-      try {
-        const last = parseInt(localStorage.getItem('rsvpLastSent') || '0', 10);
-        if (Date.now() - last < COOLDOWN_MS) {
-          status.textContent = "Hai appena inviato una risposta: attendi un minuto prima di inviarne un'altra.";
-          return;
-        }
-      } catch (err) {}
       
       const raw = new FormData(e.target);
       const yes = raw.get('attendance').startsWith('Si');
@@ -1152,14 +1140,13 @@
 
       try {
         await sendWithRetry('https://formsubmit.co/ajax/' + RSVP_EMAIL, mail);
-        try { localStorage.setItem('rsvpLastSent', String(Date.now())); } catch (err) {}
         
 		track(yes ? 'rsvp-invitato-presente' : 'rsvp-invitato-assente', yes ? 'RSVP inviato: Ci sarà' : 'RSVP inviato: Non ci sarà');
 		
         btn.textContent = 'Invia risposta';
         check.classList.remove('hidden');
        } catch (err) {
-        console.error('Errore di invio RSVP', err);
+        console.error('Errore invio RSVP:', err);
         btn.disabled = false;
         btn.textContent = 'Invia risposta';
 		track('rsvp-errore-invio', 'RSVP errore invio');
