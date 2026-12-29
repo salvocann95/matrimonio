@@ -860,15 +860,15 @@
       <h2>Conferma la tua presenza</h2>
       <p class="intro">Per aiutarci a organizzare al meglio la giornata, vi chiediamo di compilare il modulo qui sotto. Bastano pochi istanti.</p>
       
-      <form class="form" id="rsvpForm">        
+      <form class="form" id="rsvpForm">
         <div class="grid">
           <div class="field">
             <label for="name">Nome e cognome *</label>
-            <input id="name" name="name" required maxlength="50" placeholder="Il tuo nome">
+            <input id="name" name="name" required placeholder="Il tuo nome">
           </div>
           <div class="field">
             <label for="phone">Numero di telefono *</label>
-            <input id="phone" name="phone" type="tel" required maxlength="20" placeholder="Es. 333 1234567">
+            <input id="phone" name="phone" type="tel" required placeholder="Es. 333 1234567">
           </div>
         </div>
 
@@ -911,7 +911,7 @@
 
         <div class="field">
           <label for="notes">Altre comunicazioni (facoltativo)</label>
-          <textarea id="notes" name="notes" maxlength="1000" placeholder="Un messaggio per gli sposi..."></textarea>
+          <textarea id="notes" name="notes" placeholder="Un messaggio per gli sposi..."></textarea>
         </div>
 
         <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap">
@@ -996,7 +996,7 @@
         box.className = 'guestbox';
         box.innerHTML = `
           <span class="gtitle">Partecipante ${i}</span>
-          <input type="text" name="guest_name_${i}" maxlength="50" placeholder="Nome e cognome *" required>
+          <input type="text" name="guest_name_${i}" placeholder="Nome e cognome *" required>
           <select name="guest_menu_${i}" required data-guest="${i}">
             <option value="">Seleziona il menù *</option>
             <option value="Menù adulto">Menù adulto</option>
@@ -1010,7 +1010,7 @@
               <label><input type="radio" name="guest_seggiolone_${i}" value="No"> No</label>
             </div>
           </div>
-          <textarea name="guest_allergy_${i}" maxlength="500" placeholder="Allergie, intolleranze o esigenze alimentari (facoltativo)"></textarea>
+          <textarea name="guest_allergy_${i}" placeholder="Allergie, intolleranze o esigenze alimentari (facoltativo)"></textarea>
         `;
         guestDetails.appendChild(box);
 		if (i === 1) box.querySelector('input[name="guest_name_1"]').value = firstGuestName();
@@ -1053,42 +1053,6 @@
 	document.getElementById('rsvpForm').addEventListener('focusin', () => track('rsvp-iniziato', 'RSVP iniziato'), { once: true });
 
     const RSVP_EMAIL = '2b56e29b8063b50c68f0143ef471af5c';
-
-              
-    // Invio con timeout e nuovi tentativi automatici: se FormSubmit è lento o non risponde, riprova da solo
-    const SEND_TIMEOUT_MS = 30000;  
-    const SEND_TRIES = 1;
-    const SEND_PAUSE_MS = 1500;
-
-    async function sendWithRetry(url, body) {
-      let lastErr;
-      for (let i = 1; i <= SEND_TRIES; i++) {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), SEND_TIMEOUT_MS);
-        try {
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Accept': 'application/json' },
-            body: body,
-            signal: ctrl.signal
-          });
-          clearTimeout(timer);
-          let data = null;
-          try { data = await res.json(); } catch (e2) {}
-          if (res.ok && !(data && String(data.success) === 'false')) return;
-          console.error('FormSubmit ha risposto (tentativo ' + i + '):', res.status, data);
-          lastErr = new Error('risposta ' + res.status);
-          lastErr.detail = 'risposta ' + res.status + (data && data.message ? ': ' + data.message : (data ? ': ' + JSON.stringify(data) : ''));
-        } catch (err) {
-          clearTimeout(timer);
-          console.error('Errore invio RSVP (tentativo ' + i + '):', err);
-          lastErr = err;
-          lastErr.detail = (err && err.name ? err.name : 'Errore') + ': ' + (err && err.message ? err.message : '');
-        }
-        if (i < SEND_TRIES) await new Promise(r => setTimeout(r, SEND_PAUSE_MS));
-      }
-      throw lastErr;
-    }
 
     document.getElementById('rsvpForm').addEventListener('submit', async e => {
       e.preventDefault();
@@ -1139,14 +1103,19 @@
       status.textContent = '';
 
       try {
-        await sendWithRetry('https://formsubmit.co/ajax/' + RSVP_EMAIL, mail);
+        const res = await fetch('https://formsubmit.co/ajax/' + RSVP_EMAIL, {
+          method: 'POST',
+          headers: { 'Accept': 'application/json' },
+          body: mail
+        });
+        
+        if (!res.ok) throw new Error('invio fallito');
         
 		track(yes ? 'rsvp-invitato-presente' : 'rsvp-invitato-assente', yes ? 'RSVP inviato: Ci sarà' : 'RSVP inviato: Non ci sarà');
 		
         btn.textContent = 'Invia risposta';
         check.classList.remove('hidden');
        } catch (err) {
-        console.error('Errore invio RSVP:', err);
         btn.disabled = false;
         btn.textContent = 'Invia risposta';
 		track('rsvp-errore-invio', 'RSVP errore invio');
