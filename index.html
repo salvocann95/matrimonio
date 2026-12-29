@@ -1067,6 +1067,8 @@
       const mail = new FormData();
       const nome = (raw.get('name') || '').trim();
 
+      mail.set('access_key', WEB3FORMS_ACCESS_KEY);
+      mail.set('from_name', 'Salvatore & Alessia - Matrimonio');
       mail.set('Nome', nome);
       mail.set('Telefono', raw.get('phone') || 'Non indicato');
       mail.set('Presenza', yes ? '\u2705 S\u00ec, ci sar\u00e0' : '\u274c No, non potr\u00e0 esserci');
@@ -1094,9 +1096,8 @@
 
       mail.set('Messaggio', (raw.get('notes') || '').trim() || 'Nessun messaggio');
 
-      mail.set('_subject', '\ud83d\udc8d RSVP: ' + nome + ' \u2013 ' + (yes ? 'Ci sar\u00e0 (' + n + (n === 1 ? ' persona)' : ' persone)') : 'Non potr\u00e0 esserci'));
-      mail.set('_template', 'box');
-      mail.set('_captcha', 'false');
+      mail.set('subject', '\ud83d\udc8d RSVP: ' + nome + ' \u2013 ' + (yes ? 'Ci sar\u00e0 (' + n + (n === 1 ? ' persona)' : ' persone)') : 'Non potr\u00e0 esserci'));
+      mail.set('template', 'box');
 
       btn.disabled = true;
       btn.textContent = 'Invio in corso...';
